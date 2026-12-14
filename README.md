@@ -1,10 +1,27 @@
+![QuantBack Hero](assets/hero.png)
+
 # QuantBack
 
-### TEST THE STRATEGY. MEASURE THE RISK. UNDERSTAND THE EVIDENCE.
 
 A quantitative trading backtesting platform to evaluate trading strategies using historical stock data, compare performance against Buy & Hold, and explore financial news sentiment.
 
----
+<p align="center">
+
+[![Overview](https://img.shields.io/badge/Overview-181717?style=for-the-badge)](#1-overview)
+[![Features](https://img.shields.io/badge/Features-181717?style=for-the-badge)](#4-key-features)
+[![Architecture](https://img.shields.io/badge/Architecture-181717?style=for-the-badge)](#6-system-architecture--workflow)
+[![Setup](https://img.shields.io/badge/Setup-181717?style=for-the-badge)](#8-getting-started)
+
+</p>
+
+<p align="center">
+
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+</p>
 
 ---
 
@@ -12,7 +29,7 @@ A quantitative trading backtesting platform to evaluate trading strategies using
 
 QuantBack is a quantitative trading platform that allows users to test rule-based trading strategies against historical stock market data.
 
-Users can configure strategies, simulate trades, analyze performance metrics and compare results with a Buy & Hold benchmark through an interactive dashboard.
+Users can configure strategies, simulate trades, analyze performance metrics, and compare results with a Buy & Hold benchmark through an interactive dashboard.
 
 ## 2. Problem Statement
 
@@ -22,12 +39,12 @@ QuantBack addresses the need for a platform that enables users to:
 
 - Test trading strategies using historical market data.
 - Compare different strategy performances.
-- Analyze returns, drawdowns and risk metrics.
+- Analyze returns, drawdowns, and risk metrics.
 - Examine individual trades and market movements.
 
 ## 3. Proposed Solution
 
-QuantBack combines historical market data, strategy simulation and performance analysis in one application.
+QuantBack combines historical market data, strategy simulation, and performance analysis in one application.
 
 It supports three strategies:
 
@@ -43,7 +60,7 @@ The platform also retrieves financial news and analyzes headline sentiment using
 - Three configurable trading strategies.
 - Interactive strategy configuration.
 - Automated trade simulation.
-- Performance metrics including total return, maximum drawdown and Sharpe ratio.
+- Performance metrics including total return, maximum drawdown, and Sharpe ratio.
 - Equity curve and trading signal visualization.
 - Buy & Hold performance comparison.
 - Financial news and sentiment analysis.
@@ -51,44 +68,44 @@ The platform also retrieves financial news and analyzes headline sentiment using
 
 ## 5. Application Screenshots
 
-**5.1 Landing Page**
+### 5.1 Landing Page
 
+![QuantBack Landing Page](screenshots/landing-page.png)
 
+### 5.2 Backtesting Dashboard
 
-**5.2 Backtesting Dashboard**
+![QuantBack Backtesting Dashboard](screenshots/backtesting-dashboard.png)
 
+### 5.3 Performance Analysis
 
+![QuantBack Performance Analysis](screenshots/performance-analysis.png)
 
-**5.3 Performance Analysis**
+### 5.4 Price Chart and Trading Signals
 
-
-
-**5.4 Price Chart and Trading Signals**
-
-
+![QuantBack Price Chart and Trading Signals](screenshots/price-signals.png)
 
 ## 6. System Architecture & Workflow
 
 ```text
-       Next.js Frontend
-               |
-               v
-        FastAPI Backend
-               |
-       +-------+--------+
-       |       |        |
-       v       v        v
-   yfinance Backtesting GNews
-             Engine      |
-       |       |         v
-       |       |       Laya
-       +-------+---------+
-               |
-               v
-       Performance Metrics
-               |
-               v
-       QuantBack Dashboard
+             Next.js Frontend
+                    |
+                    v
+              FastAPI Backend
+                    |
+          +---------+----------+
+          |         |          |
+          v         v          v
+       yfinance  Backtesting  GNews API
+                    Engine       |
+          |         |            v
+          |         |           Laya
+          +---------+------------+
+                    |
+                    v
+            Performance Metrics
+                    |
+                    v
+             QuantBack Dashboard
 ```
 
 **Workflow**
@@ -103,28 +120,28 @@ The platform also retrieves financial news and analyzes headline sentiment using
 
 ## 7. Technology Stack
 
-| Component          | Technologies               |
-| ------------------ | -------------------------- |
-| Frontend           | Next.js, React, TypeScript |
-| Styling            | Tailwind CSS               |
-| Backend            | Python, FastAPI            |
-| Data Processing    | Pandas, NumPy              |
-| Market Data        | yfinance                   |
-| Backtesting        | Backtesting.py             |
-| News               | GNews API                  |
-| Sentiment Analysis | Laya                       |
-| Charts             | Recharts                   |
+| Component | Technologies |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS |
+| Backend | Python, FastAPI |
+| Data Processing | Pandas, NumPy |
+| Market Data | yfinance |
+| Backtesting | Backtesting.py |
+| News | GNews API |
+| Sentiment Analysis | Laya |
+| Charts | Recharts |
 
 ## 8. Getting Started
 
-**Clone the repository**
+### Clone the Repository
 
 ```bash
 git clone https://github.com/Sowmya07484/QuantBack.git
 cd QuantBack
 ```
 
-**Backend setup**
+### Backend Setup
 
 ```bash
 python3 -m venv venv
@@ -132,19 +149,21 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file with your GNews API key:
+Create a `.env` file in the backend project root with your GNews API key:
 
 ```env
 GNEWS_API_KEY=your_api_key
 ```
 
-Start FastAPI:
+Start the FastAPI server:
 
 ```bash
 uvicorn app:app --reload
 ```
 
-**Frontend setup**
+### Frontend Setup
+
+Open a new terminal:
 
 ```bash
 cd frontend
@@ -158,7 +177,7 @@ NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 NEXT_PUBLIC_USE_SAMPLE_DATA=false
 ```
 
-Start Next.js:
+Start the Next.js development server:
 
 ```bash
 npm run dev
@@ -172,12 +191,13 @@ API documentation: `http://localhost:8000/docs`
 
 ```text
 QuantBack/
-├── app.py
-├── backtest.py
-├── market_data.py
-├── news_feed.py
-├── sentiment.py
-├── metrics.py
+├── assets/
+│   └── hero.png
+├── screenshots/
+│   ├── landing-page.png
+│   ├── backtesting-dashboard.png
+│   ├── performance-analysis.png
+│   └── price-signals.png
 ├── strategies/
 ├── frontend/
 │   ├── app/
@@ -185,14 +205,30 @@ QuantBack/
 │   ├── hooks/
 │   ├── lib/
 │   └── types/
+├── app.py
+├── backtest.py
+├── market_data.py
+├── news_feed.py
+├── sentiment.py
+├── metrics.py
 ├── requirements.txt
-├── screenshots/
 └── README.md
 ```
 
 ## 10. Project Links
 
-\<p align="center">   \<a href="[https://github.com/Sowmya07484/QuantBack](https://github.com/Sowmya07484/QuantBack)">     \<img src="[https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge\&logo=github\&logoColor=white)" />   \</a>   \<a href="[https://www.python.org/](https://www.python.org/)">     \<img src="[https://img.shields.io/badge/Python-Documentation-3776AB?style=for-the-badge&logo=python&logoColor=white](https://img.shields.io/badge/Python-Documentation-3776AB?style=for-the-badge\&logo=python\&logoColor=white)" />   \</a>   \<a href="[https://fastapi.tiangolo.com/](https://fastapi.tiangolo.com/)">     \<img src="[https://img.shields.io/badge/FastAPI-Documentation-009688?style=for-the-badge&logo=fastapi&logoColor=white](https://img.shields.io/badge/FastAPI-Documentation-009688?style=for-the-badge\&logo=fastapi\&logoColor=white)" />   \</a>   \<a href="[https://nextjs.org/docs](https://nextjs.org/docs)">     \<img src="[https://img.shields.io/badge/Next.js-Documentation-000000?style=for-the-badge&logo=next.js&logoColor=white](https://img.shields.io/badge/Next.js-Documentation-000000?style=for-the-badge\&logo=next.js\&logoColor=white)" />   \</a> \</p>
+<p align="center">
+
+[![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sowmya07484/QuantBack)
+
+[![Python](https://img.shields.io/badge/Python-Documentation-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+
+[![FastAPI](https://img.shields.io/badge/FastAPI-Documentation-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+
+[![Next.js](https://img.shields.io/badge/Next.js-Documentation-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/docs)
+
+</p>
 
 ---
+
 **Disclaimer:** QuantBack is an educational and research project. Historical backtesting results do not guarantee future investment performance.
