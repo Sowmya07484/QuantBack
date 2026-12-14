@@ -1,8 +1,5 @@
 ![QuantBack Hero](assets/hero.png)
 
-# QuantBack
-
-
 A quantitative trading backtesting platform to evaluate trading strategies using historical stock data, compare performance against Buy & Hold, and explore financial news sentiment.
 
 <p align="center">
