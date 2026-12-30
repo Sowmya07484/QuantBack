@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 import math
 import os
-import threading
+import logging
 
 import pandas as pd
 
@@ -12,10 +12,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from backtest import STRATEGIES, run_backtest
-from market_data import fetch_stock_data
+from backtest import STRATEGIES, run_backtest, validate_strategy_params
+from market_data import MarketDataUnavailable, fetch_stock_data, normalize_ticker
 from news_feed import NewsError, fetch_news
 import sentiment
+
+logger = logging.getLogger(__name__)
 
 
 def load_dotenv(path: Path = Path(__file__).with_name(".env")) -> None:
@@ -37,11 +39,6 @@ app = FastAPI(
 )
 
 
-@app.on_event("startup")
-def preload_laya():
-    # loading the Laya model takes a few seconds; do it off the request path
-    threading.Thread(target=sentiment.warm_up, daemon=True).start()
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -61,7 +58,7 @@ class BacktestRequest(BaseModel):
     start_date: date
     end_date: date
     strategy: str
-    initial_capital: float = Field(default=100000, gt=0)
+    initial_capital: float = Field(default=100000, gt=0, allow_inf_nan=False)
     params: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -81,7 +78,7 @@ def safe_float(value):
     try:
         number = float(value)
         return number if math.isfinite(number) else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -131,16 +128,91 @@ class MarketDataRequest(BaseModel):
     end_date: date
 
 
-@app.post("/api/market-data")
+
+class PriceBar(BaseModel):
+    date: str
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+class MarketDataResponse(BaseModel):
+    ticker: str
+    count: int
+    data: list[PriceBar]
+
+
+class EquityPoint(BaseModel):
+    date: str
+    equity: float | None
+
+
+class TradeResult(BaseModel):
+    entry_time: str
+    exit_time: str
+    entry_price: float | None
+    exit_price: float | None
+    size: int
+    pnl: float | None
+    return_pct: float | None
+    closed_at_end: bool
+
+
+class BacktestResponse(BaseModel):
+    ticker: str
+    strategy: str
+    parameters: dict[str, int | float]
+    start_date: str
+    end_date: str
+    initial_capital: float
+    final_equity: float | None
+    return_pct: float | None
+    buy_hold_return_pct: float | None
+    sharpe_ratio: float | None
+    max_drawdown_pct: float | None
+    win_rate_pct: float | None
+    total_trades: int
+    equity_curve: list[EquityPoint]
+    trades: list[TradeResult]
+
+
+class NewsArticle(BaseModel):
+    title: str
+    summary: str | None
+    url: str | None
+    published_at: str | None
+    source: str
+    sentiment_label: str | None
+    sentiment_score: float | None
+    probabilities: dict[str, float] | None
+
+
+class NewsResponse(BaseModel):
+    ticker: str
+    query: str
+    from_: str = Field(alias="from")
+    to: str
+    in_backtest_range: bool
+    articles: list[NewsArticle]
+    sentiment_error: str | None
+
+
+def request_ticker(request):
+    try:
+        ticker = normalize_ticker(request.ticker)
+        if request.start_date >= request.end_date:
+            raise ValueError("start_date must be earlier than end_date.")
+        return ticker
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/market-data", response_model=MarketDataResponse)
 def market_data(request: MarketDataRequest):
     """Daily OHLCV for the price chart and the buy & hold line on the equity chart."""
-    ticker = request.ticker.strip().upper()
-
-    if request.start_date >= request.end_date:
-        raise HTTPException(
-            status_code=400,
-            detail="start_date must be earlier than end_date.",
-        )
+    ticker = request_ticker(request)
 
     try:
         data = fetch_stock_data(
@@ -165,32 +237,29 @@ def market_data(request: MarketDataRequest):
 
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Market data failed: {str(exc)}",
-        ) from exc
+        logger.exception("Market data request failed")
+        raise HTTPException(status_code=500, detail="Market data request failed.") from exc
 
 
-@app.post("/api/news")
+@app.post("/api/news", response_model=NewsResponse)
 def news_endpoint(request: MarketDataRequest):
     """GNews headlines for the ticker, each scored by Laya.
 
     The GNews free plan only searches the last 30 days, so for older backtests this returns the
     latest headlines with in_backtest_range=False.
     """
-    ticker = request.ticker.strip().upper()
-
-    if request.start_date >= request.end_date:
-        raise HTTPException(
-            status_code=400,
-            detail="start_date must be earlier than end_date.",
-        )
+    ticker = request_ticker(request)
 
     try:
         result = fetch_news(ticker, request.start_date, request.end_date)
     except NewsError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("News request failed")
+        raise HTTPException(status_code=502, detail="News service unavailable.") from exc
 
     # headlines are still useful without scores, so a Laya failure isn't fatal
     sentiment_error = sentiment.unavailable_reason()
@@ -198,8 +267,12 @@ def news_endpoint(request: MarketDataRequest):
     if sentiment_error is None:
         try:
             scores = sentiment.score_headlines([a["title"] for a in result["articles"]])
+            if len(scores) != len(result["articles"]):
+                raise ValueError("Sentiment result count mismatch.")
         except Exception as exc:
-            sentiment_error = f"Laya sentiment failed: {exc}"
+            logger.warning("Laya sentiment failed", exc_info=True)
+            sentiment_error = "Laya sentiment is currently unavailable."
+            scores = [None] * len(result["articles"])
 
     articles = []
     for article, score in zip(result["articles"], scores):
@@ -218,88 +291,23 @@ def news_endpoint(request: MarketDataRequest):
     }
 
 
-@app.post("/api/backtest")
+@app.post("/api/backtest", response_model=BacktestResponse)
 def backtest_endpoint(request: BacktestRequest):
-    ticker = request.ticker.strip().upper()
-
-    if not ticker:
-        raise HTTPException(status_code=400, detail="Ticker cannot be empty.")
-
-    if request.start_date >= request.end_date:
-        raise HTTPException(
-            status_code=400,
-            detail="start_date must be earlier than end_date.",
-        )
-
+    ticker = request_ticker(request)
     strategy_class = STRATEGIES.get(request.strategy)
-
     if strategy_class is None:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown strategy: {request.strategy}",
-        )
-
-    params = request.params or {}
-
-    allowed_params = {
-        "ma_crossover": {"short_window", "long_window"},
-        "rsi_mean_reversion": {"rsi_period", "oversold", "recovery"},
-        "buy_and_hold": set(),
-    }
-
-    unexpected = set(params) - allowed_params[request.strategy]
-    if unexpected:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unexpected parameters: {', '.join(sorted(unexpected))}",
-        )
+        raise HTTPException(status_code=400, detail=f"Unknown strategy: {request.strategy}")
 
     try:
-        if request.strategy == "ma_crossover":
-            short_window = int(params.get("short_window", 20))
-            long_window = int(params.get("long_window", 50))
-
-            if short_window < 1 or long_window < 1:
-                raise ValueError("Moving average windows must be positive.")
-
-            if short_window >= long_window:
-                raise ValueError(
-                    "short_window must be smaller than long_window."
-                )
-
-            params = {
-                "short_window": short_window,
-                "long_window": long_window,
-            }
-
-        elif request.strategy == "rsi_mean_reversion":
-            rsi_period = int(params.get("rsi_period", 14))
-            oversold = float(params.get("oversold", 30))
-            recovery = float(params.get("recovery", 50))
-
-            if rsi_period < 1:
-                raise ValueError("rsi_period must be positive.")
-
-            if not (0 <= oversold <= 100 and 0 <= recovery <= 100):
-                raise ValueError("RSI thresholds must be between 0 and 100.")
-
-            if oversold >= recovery:
-                raise ValueError("oversold must be smaller than recovery.")
-
-            params = {
-                "rsi_period": rsi_period,
-                "oversold": oversold,
-                "recovery": recovery,
-            }
-
-        else:
-            params = {}
-
+        params = validate_strategy_params(strategy_class, request.params)
         # Fetch extra history before start_date so indicators are warmed up on day one;
         # the strategies only trade from start_date (see GatedStrategy in backtest.py).
-        fetch_start = request.start_date - timedelta(
-            days=warmup_calendar_days(request.strategy, params)
-        )
+        try:
+            fetch_start = request.start_date - timedelta(
+                days=warmup_calendar_days(request.strategy, params)
+            )
+        except OverflowError as exc:
+            raise ValueError("start_date is too early for strategy warm-up.") from exc
         data = fetch_stock_data(
             ticker,
             fetch_start.isoformat(),
@@ -311,7 +319,7 @@ def backtest_endpoint(request: BacktestRequest):
         if len(in_range) < 2:
             raise ValueError("Not enough trading days in the selected date range.")
 
-        stats, engine = run_backtest(
+        stats, _ = run_backtest(
             data,
             strategy=strategy_class,
             cash=request.initial_capital,
@@ -396,8 +404,8 @@ def backtest_endpoint(request: BacktestRequest):
 
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Backtest failed: {str(exc)}",
-        ) from exc
+        logger.exception("Backtest failed")
+        raise HTTPException(status_code=500, detail="Backtest failed.") from exc

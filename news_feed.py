@@ -72,7 +72,7 @@ def _search(query: str, lo: date, hi: date, limit: int) -> tuple[dict, ...]:
     try:
         response = httpx.get(GNEWS_URL, params=params, timeout=15.0)
     except httpx.HTTPError as exc:
-        raise NewsError(f"Could not reach GNews: {exc}") from exc
+        raise NewsError("Could not reach GNews.") from exc
 
     if response.status_code != 200:
         messages = {
@@ -83,7 +83,13 @@ def _search(query: str, lo: date, hi: date, limit: int) -> tuple[dict, ...]:
         }
         raise NewsError(messages.get(response.status_code, f"GNews error {response.status_code}"))
 
-    articles = response.json().get("articles", [])
+    try:
+        payload = response.json()
+        articles = payload["articles"]
+        if not isinstance(articles, list) or any(not isinstance(a, dict) for a in articles):
+            raise ValueError("Invalid articles")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise NewsError("GNews returned an invalid response.") from exc
     return tuple(
         {
             "title": a.get("title", "").strip(),

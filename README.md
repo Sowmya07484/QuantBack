@@ -229,3 +229,30 @@ QuantBack/
 ---
 
 **Disclaimer:** QuantBack is an educational and research project. Historical backtesting results do not guarantee future investment performance.
+
+## Backend verification
+
+From the project root, with the backend requirements installed, run
+
+```bash
+python -m unittest discover -s tests -v
+python -m compileall -q app.py backtest.py market_data.py news_feed.py sentiment.py tests
+python -c "import app, backtest, market_data, news_feed, sentiment"
+```
+
+The tests use synthetic OHLCV bars and mocked providers. They do not require a
+GNews key, a Yahoo connection, or a downloaded Laya model.
+
+Daily market data uses an exclusive end date. Successful downloads are cached
+in each process for five minutes by ticker and date range. The cache is bounded
+to 128 entries and returns copies to callers. Concurrent requests for the same
+range share a download. Cache entries are not shared between workers.
+
+Strategy windows are limited to 1,000 bars. RSI requires a period of at least
+two and thresholds strictly between 0 and 100. Backtests require enough valid
+bars for the selected indicator and at least two bars in the requested range.
+
+Laya loads on the first news request that needs scoring. Set `LAYA_ENABLED=0`
+to disable scoring or `LAYA_ENABLED=1` to override the automatic memory check.
+Headlines remain available when scoring fails. GNews still requires an API key
+and its plan determines the available history.
