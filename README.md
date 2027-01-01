@@ -164,7 +164,7 @@ Open a new terminal:
 
 ```bash
 cd frontend
-npm install
+npm ci
 ```
 
 Create `.env.local`:
@@ -209,6 +209,7 @@ QuantBack/
 ├── sentiment.py
 ├── metrics.py
 ├── requirements.txt
+├── tests/
 └── README.md
 ```
 
@@ -256,3 +257,36 @@ Laya loads on the first news request that needs scoring. Set `LAYA_ENABLED=0`
 to disable scoring or `LAYA_ENABLED=1` to override the automatic memory check.
 Headlines remain available when scoring fails. GNews still requires an API key
 and its plan determines the available history.
+
+## API and deployment
+
+FastAPI serves interactive documentation at `/docs` and the OpenAPI schema at
+`/openapi.json`. The main routes are
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Check API availability |
+| GET | `/api/strategies` | List strategies and default parameters |
+| POST | `/api/market-data` | Retrieve daily OHLCV bars |
+| POST | `/api/backtest` | Run a strategy |
+| POST | `/api/news` | Retrieve headlines and optional sentiment scores |
+
+The POST routes accept `ticker`, `start_date` and `end_date` in JSON.
+Backtests also accept `strategy`, `initial_capital` and `params`.
+The market data end date is exclusive.
+
+For a Render web service, set the build command to
+`pip install -r requirements.txt` and the start command to
+`uvicorn app:app --host 0.0.0.0 --port $PORT`. Python 3.12 is used for
+local backend verification. Set `GNEWS_API_KEY` in the service environment
+for news. Laya installs PyTorch and downloads model files when scoring first
+runs. Its memory check may disable scoring on smaller instances. Set
+`LAYA_ENABLED=0` to disable scoring explicitly.
+
+For Vercel, set the project root to `frontend`. Set
+`NEXT_PUBLIC_API_BASE_URL` to the deployed backend origin and
+`NEXT_PUBLIC_USE_SAMPLE_DATA=false` before building. Next.js forwards
+`/api/*` requests to that origin. Without these settings the dashboard uses
+sample data and the proxy points to localhost. Use Node 22.13 or later in the
+22.x release line and run `npm ci` followed by `npm run build` to check
+the production build.

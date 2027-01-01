@@ -4,10 +4,15 @@ __pycache__/
 
 # Python virtual environments
 laya-venv/
-__pycache__/
+.venv/
 
 # Environment variables and secrets
 .env
 .env.*
 !.env.local.example
-.venv/
+
+# Local test output
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
